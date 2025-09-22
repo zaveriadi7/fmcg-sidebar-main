@@ -3,7 +3,6 @@ import { SupabaseVectorStore } from "@langchain/community/vectorstores/supabase"
 import { OpenAIEmbeddings, ChatOpenAI } from "@langchain/openai";
 import { NextResponse } from "next/server";
 
-/* ------------------- ENV SETUP ------------------- */
 const sbApiKey = process.env.SUPABASE_API_KEY;
 const sbUrl = process.env.SUPABASE_URL_LC_CHATBOT;
 const openAIApiKey = process.env.OPENAI_API_KEY;
@@ -13,8 +12,6 @@ if (!sbApiKey || !sbUrl || !openAIApiKey) {
 }
 
 const client = createClient(sbUrl, sbApiKey);
-
-/* ------------------- HELPERS ------------------- */
 
 // Expand FMCG queries with synonyms
 function expandQuery(question) {
@@ -29,7 +26,6 @@ function expandQuery(question) {
   return synonyms.length ? `${question} ${synonyms.join(" ")}` : question;
 }
 
-// Rerank retrieved docs using recency + relevance
 function rerankDocuments(docs) {
   const now = Date.now();
 
@@ -106,7 +102,6 @@ export async function POST(req) {
       return NextResponse.json({ error: "⚠️ Request aborted" }, { status: 499 });
     }
 
-    // Load vector store (FMCG specific table)
     const vectorStore = await SupabaseVectorStore.fromExistingIndex(
       new OpenAIEmbeddings({ apiKey: openAIApiKey }),
       {
@@ -116,10 +111,8 @@ export async function POST(req) {
       }
     );
 
-    // Expand FMCG query
     const expandedQ = expandQuery(question);
 
-    // Retrieve top docs
     const retriever = vectorStore.asRetriever({ k: 5, searchType: "similarity" });
     let docs = [];
     try {
