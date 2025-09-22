@@ -72,7 +72,7 @@ function stripMarkdown(text) {
 }
 
 // FMCG-specific LLM prompt
-function buildPrompt(context, question) {
+function buildPrompt(context, question, language = "English") {
   return `You are an FMCG domain expert analyzing market and product data.
 
 CONTEXT:
@@ -85,6 +85,8 @@ INSTRUCTIONS:
 4. Provide structured and specific insights.
 5.For a very long answer< provide a summary if user has not asked for detailed analysis.
 6.Give short concise answers.
+7. Respond in ${language} language.
+
 USER QUESTION: ${question}
 
 RESPONSE:`;
@@ -94,7 +96,7 @@ RESPONSE:`;
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { question } = body;
+    const { question, language } = body;
 
     if (!question) {
       return NextResponse.json({ error: "❌ Missing question" }, { status: 400 });
@@ -141,7 +143,7 @@ export async function POST(req) {
       temperature: 0.3,
     });
 
-    const response = await llm.invoke(buildPrompt(context, question));
+    const response = await llm.invoke(buildPrompt(context, question, language));
 
     // Strip markdown formatting from the response
     const cleanContent = stripMarkdown(response.content);

@@ -3,24 +3,119 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
+// TypeScript declarations for Speech Recognition API
+declare global {
+  interface Window {
+    SpeechRecognition: new () => SpeechRecognition;
+    webkitSpeechRecognition: new () => SpeechRecognition;
+  }
+}
+
+interface SpeechRecognition extends EventTarget {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  start(): void;
+  stop(): void;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+}
+
+interface SpeechRecognitionEvent {
+  results: SpeechRecognitionResultList;
+}
+
+interface SpeechRecognitionResultList {
+  [index: number]: SpeechRecognitionResult;
+  length: number;
+}
+
+interface SpeechRecognitionResult {
+  [index: number]: SpeechRecognitionAlternative;
+  length: number;
+  isFinal: boolean;
+}
+
+interface SpeechRecognitionAlternative {
+  transcript: string;
+  confidence: number;
+}
+
+interface SpeechRecognitionErrorEvent {
+  error: string;
+  message: string;
+}
+
 type Msg = { role: "user" | "assistant"; content: string; interrupted?: boolean };
 type LoadingStage = "gathering" | "analyzing" | "preparing" | "complete";
+type VoiceState = "idle" | "listening" | "processing" | "error";
 
 export default function PluggableSidebar() {
   const [messages, setMessages] = useState<Msg[]>([
-    { role: "assistant", content: "Ask about camera detections or analysis." },
+    { role: "assistant", content: "Ask about inventory data or analysis." },
   ]);
   const [chatInput, setChatInput] = useState("");
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [loadingStage, setLoadingStage] = useState<LoadingStage>("gathering");
   const [isVisible, setIsVisible] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
+  const [voiceState, setVoiceState] = useState<VoiceState>("idle");
+  const [isVoiceSupported, setIsVoiceSupported] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState("English");
+  
+  // Language options
+  const languageOptions = [
+    { value: "English", label: "English", code: "en" },
+    { value: "Bangla", label: "বাংলা", code: "bn" },
+    { value: "Hindi", label: "हिन्दी", code: "hi" },
+    { value: "Marathi", label: "मराठी", code: "mr" }
+  ];
+  
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const typewriterIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const recognitionRef = useRef<SpeechRecognition | null>(null);
 
   useEffect(() => {
     setIsVisible(true);
+  }, []);
+
+  // Initialize speech recognition
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        setIsVoiceSupported(true);
+        const recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.lang = 'en-US';
+        
+        recognition.onstart = () => {
+          setVoiceState("listening");
+        };
+        
+        recognition.onresult = (event: SpeechRecognitionEvent) => {
+          const transcript = event.results[0][0].transcript;
+          setChatInput(transcript);
+          setVoiceState("processing");
+        };
+        
+        recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+          console.error('Speech recognition error:', event.error);
+          setVoiceState("error");
+          setTimeout(() => setVoiceState("idle"), 2000);
+        };
+        
+        recognition.onend = () => {
+          setVoiceState("idle");
+        };
+        
+        recognitionRef.current = recognition;
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -37,8 +132,30 @@ export default function PluggableSidebar() {
       if (typewriterIntervalRef.current) {
         clearInterval(typewriterIntervalRef.current);
       }
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
     };
   }, []);
+
+  // Voice recording functions
+  const startVoiceRecording = () => {
+    if (recognitionRef.current && voiceState === "idle") {
+      try {
+        recognitionRef.current.start();
+      } catch (error) {
+        console.error('Failed to start voice recording:', error);
+        setVoiceState("error");
+        setTimeout(() => setVoiceState("idle"), 2000);
+      }
+    }
+  };
+
+  const stopVoiceRecording = () => {
+    if (recognitionRef.current && voiceState === "listening") {
+      recognitionRef.current.stop();
+    }
+  };
 
 
   // Enhanced loading stages
@@ -91,7 +208,7 @@ export default function PluggableSidebar() {
       const resp = await fetch("/api/qa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, language: selectedLanguage }),
         signal: abortControllerRef.current.signal,
       });
       
@@ -288,13 +405,44 @@ export default function PluggableSidebar() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.6 }}
           >
-            <motion.h2 
-              className="text-3xl font-bold bg-gradient-to-r from-purple-600 via-pink-600 to-blue-600 bg-clip-text text-transparent drop-shadow-lg"
-              whileHover={{ scale: 1.02 }}
-              transition={{ type: "spring", damping: 25 }}
-            >
-              FMCG ANALYST
-            </motion.h2>
+            <div className="flex items-center gap-4">
+              <motion.h2 
+                className="text-3xl font-bold bg-gradient-to-r from-purple-600 via-pink-600 to-blue-600 bg-clip-text text-transparent drop-shadow-lg"
+                whileHover={{ scale: 1.02 }}
+                transition={{ type: "spring", damping: 25 }}
+              >
+                FMCG ANALYST
+              </motion.h2>
+              
+              {/* Language Dropdown */}
+              <motion.div
+                className="relative"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.4, duration: 0.6 }}
+              >
+                <select
+                  value={selectedLanguage}
+                  onChange={(e) => setSelectedLanguage(e.target.value)}
+                  className="appearance-none bg-white/20 backdrop-blur-sm border border-white/30 rounded-xl px-3 py-2 text-sm font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300 hover:bg-white/30 pr-8"
+                  disabled={isChatLoading}
+                >
+                  {languageOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <motion.div
+                  className="absolute right-2 top-1/2 transform -translate-y-1/2 pointer-events-none"
+                  animate={{ rotate: isChatLoading ? 360 : 0 }}
+                  transition={{ duration: 1, repeat: isChatLoading ? Infinity : 0 }}
+                >
+                  🌐
+                </motion.div>
+              </motion.div>
+            </div>
+            
             <motion.div 
               className="w-3 h-3 bg-green-400 rounded-full shadow-lg"
               animate={{ 
@@ -494,7 +642,7 @@ export default function PluggableSidebar() {
             <motion.input
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Ask about camera detections…"
+              placeholder="Ask about FMCG data or speak your question..."
               className="flex-1 rounded-2xl px-5 py-3 text-sm text-gray-800 placeholder:text-gray-500 focus:outline-none transition-all duration-300 disabled:opacity-60 glass-input"
               disabled={isChatLoading}
               whileFocus="focus"
@@ -502,6 +650,69 @@ export default function PluggableSidebar() {
               animate={isChatLoading ? { opacity: 0.6 } : { opacity: 1 }}
               transition={{ duration: 0.3 }}
             />
+            
+            {/* Voice Recording Button */}
+            {isVoiceSupported ? (
+              <motion.button
+                type="button"
+                onClick={voiceState === "listening" ? stopVoiceRecording : startVoiceRecording}
+                disabled={isChatLoading || voiceState === "processing"}
+                className={`rounded-2xl px-4 py-3 text-sm font-semibold text-white disabled:opacity-60 relative overflow-hidden transition-all duration-300 ${
+                  voiceState === "listening" 
+                    ? "bg-red-500 hover:bg-red-600" 
+                    : voiceState === "error"
+                    ? "bg-red-500"
+                    : "bg-blue-500 hover:bg-blue-600"
+                }`}
+                whileHover={{ scale: 1.02, y: -1 }}
+                whileTap={{ scale: 0.98 }}
+                animate={voiceState === "listening" ? { scale: [1, 1.05, 1] } : {}}
+                transition={{ 
+                  scale: voiceState === "listening" ? { duration: 1, repeat: Infinity } : {}
+                }}
+              >
+                <motion.div
+                  className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent"
+                  animate={{ x: ["-100%", "100%"] }}
+                  transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
+                />
+                <span className="relative z-10 flex items-center gap-2">
+                  {voiceState === "listening" ? (
+                    <>
+                      <motion.div
+                        className="w-2 h-2 bg-white rounded-full"
+                        animate={{ opacity: [1, 0, 1] }}
+                        transition={{ duration: 0.8, repeat: Infinity }}
+                      />
+                      Stop
+                    </>
+                  ) : voiceState === "processing" ? (
+                    <>
+                      <motion.span
+                        animate={{ rotate: 360 }}
+                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                      >
+                        ⏳
+                      </motion.span>
+                      Processing
+                    </>
+                  ) : voiceState === "error" ? (
+                    "❌"
+                  ) : (
+                    "🎤"
+                  )}
+                </span>
+              </motion.button>
+            ) : (
+              <motion.div
+                className="rounded-2xl px-4 py-3 text-sm text-gray-500 bg-gray-200 flex items-center gap-2"
+                title="Voice input not supported in this browser"
+              >
+                🎤
+                <span className="text-xs">Not supported</span>
+              </motion.div>
+            )}
+            
             <motion.button
               type="submit"
               disabled={isChatLoading}
