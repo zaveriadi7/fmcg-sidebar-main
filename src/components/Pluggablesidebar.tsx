@@ -54,7 +54,7 @@ type VoiceState = "idle" | "listening" | "processing" | "error";
 
 export default function PluggableSidebar() {
   const [messages, setMessages] = useState<Msg[]>([
-    { role: "assistant", content: "Ask about inventory data or analysis." },
+    { role: "assistant", content: "Ask about store data or analysis." },
   ]);
   const [chatInput, setChatInput] = useState("");
   const [isChatLoading, setIsChatLoading] = useState(false);
