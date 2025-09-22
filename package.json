@@ -1,0 +1,41 @@
+{
+  "name": "demo-vms-sidebar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build --turbopack",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@gsap/react": "^2.1.2",
+    "@langchain/community": "^0.3.50",
+    "@langchain/core": "^0.3.72",
+    "@langchain/openai": "^0.6.6",
+    "@supabase/supabase-js": "^2.54.0",
+    "chrono-node": "^2.8.4",
+    "dotenv": "^17.2.1",
+    "express": "^5.1.0",
+    "framer-motion": "^12.23.16",
+    "gsap": "^3.13.0",
+    "langchain": "^0.3.31",
+    "next": "15.5.3",
+    "openai": "^4.104.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "supabase": "^2.33.9"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "15.5.3",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
