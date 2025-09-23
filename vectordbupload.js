@@ -72,8 +72,8 @@ export async function uploadFmcgObservations(filePath = "fmcg.txt") {
       new OpenAIEmbeddings({ apiKey: openAIApiKey }),
       {
         client,
-        tableName: "fmcg_observations",
-        queryName: "match_fmcg_observations",
+        tableName: "general_observations",
+        queryName: "match_general_observations",
       }
     );
 
