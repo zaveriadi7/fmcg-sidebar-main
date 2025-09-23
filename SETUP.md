@@ -86,7 +86,7 @@ npm run dev
 
 ## Usage
 
-1. **Setup Screen**: Enter your chatbot's purpose (e.g., "VMS", "Customer Support")
+1. **Setup Screen**: Enter your chatbot's purpose (e.g., "Customer Support", "Document Analysis", "Research Assistant")
 2. **Data Input**: Choose from:
    - Google Docs URL
    - Direct text input
@@ -96,13 +96,17 @@ npm run dev
 
 ## Data Format
 
-The application works best with structured data like:
+The application works with any text data, including:
 
+- **Structured observations**: 
 ```
 Observation 6 (03-Aug-25, Mayur Vihar): At 'Priya General Store,' the new Haldiram's Namkeen packets are arranged in a large, colorful pyramid display near the checkout counter.
-
-Observation 7 (04-Aug-25, Rohini): 'Sharma Foods' has a noticeable "20% Extra" pack of Nestle's Nescafe Classic coffee. Competitor Bru is placed on the shelf below.
 ```
+
+- **Documents and reports**: Any text content from documents, reports, notes, etc.
+- **Conversations**: Chat logs, meeting transcripts, customer interactions
+- **Technical content**: Code documentation, API specs, technical manuals
+- **Research data**: Articles, papers, research notes, analysis reports
 
 ## API Endpoints
 

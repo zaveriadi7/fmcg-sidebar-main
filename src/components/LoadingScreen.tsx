@@ -22,32 +22,32 @@ export default function LoadingScreen({ purpose, data, dataSource, dataUrl, onCo
   const stages = [
     { 
       key: "chunking" as LoadingStage, 
-      title: "Fetching Data", 
-      description: "Retrieving and parsing your uploaded content",
+      title: "Processing Content", 
+      description: "Analyzing and parsing your uploaded data",
       duration: 2000,
-      icon: "📥",
+      icon: "📄",
       color: "from-blue-500 to-purple-500"
     },
     { 
       key: "embedding" as LoadingStage, 
-      title: "Analysing Data", 
-      description: "Processing text chunks and creating semantic embeddings",
+      title: "Creating Embeddings", 
+      description: "Converting text into semantic vector representations",
       duration: 3000,
       icon: "🧠",
       color: "from-purple-500 to-pink-500"
     },
     { 
       key: "uploading" as LoadingStage, 
-      title: "Storing Vectors", 
-      description: "Uploading embeddings to vector database",
+      title: "Storing Knowledge", 
+      description: "Saving embeddings to vector database for retrieval",
       duration: 2500,
-      icon: "☁️",
+      icon: "💾",
       color: "from-pink-500 to-purple-500"
     },
     { 
       key: "indexing" as LoadingStage, 
-      title: "Preparing Response", 
-      description: "Building search index and optimizing for queries",
+      title: "Building Index", 
+      description: "Optimizing search capabilities for fast retrieval",
       duration: 2000,
       icon: "🔍",
       color: "from-purple-500 to-indigo-500"

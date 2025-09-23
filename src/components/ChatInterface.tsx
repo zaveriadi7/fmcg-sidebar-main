@@ -65,11 +65,11 @@ interface SpeechRecognitionErrorEvent {
 
 export default function ChatInterface({ purpose, onReset }: ChatInterfaceProps) {
   const [messages, setMessages] = useState<Message[]>([
-    { 
-      role: "assistant", 
-      content: `Hello! I'm your ${purpose} assistant. I can help you analyze and answer questions about your data. What would you like to know?`, 
-      timestamp: new Date()
-    },
+            { 
+              role: "assistant", 
+              content: `Hello! I'm your ${purpose} assistant. I can help you analyze and answer questions about your uploaded data. What would you like to know?`, 
+              timestamp: new Date()
+            },
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -266,7 +266,7 @@ export default function ChatInterface({ purpose, onReset }: ChatInterfaceProps) 
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, language: selectedLanguage }),
+        body: JSON.stringify({ question, language: selectedLanguage, purpose }),
         signal: abortControllerRef.current.signal,
       });
       
@@ -377,22 +377,21 @@ export default function ChatInterface({ purpose, onReset }: ChatInterfaceProps) 
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <motion.div
-              className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-lg"
-              animate={{ 
-                scale: [1, 1.1, 1],
-                rotate: [0, 5, -5, 0]
-              }}
+              className="w-5 h-5 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-lg"
+              // animate={{ 
+              //   scale: [1, 1.1, 1],
+              //   rotate: [0, 5, -5, 0]
+              // }}
               transition={{ 
                 duration: 2, 
                 repeat: Infinity,
                 ease: "easeInOut"
               }}
             >
-              🤖
             </motion.div>
             <div>
               <h1 className="text-lg font-bold text-gray-800">{purpose} Assistant</h1>
-              <p className="text-xs text-gray-600">Powered by AI</p>
+              {/* <p className="text-xs text-gray-600">Powered by AI</p> */}
             </div>
           </div>
           

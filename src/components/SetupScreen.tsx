@@ -141,7 +141,7 @@ export default function SetupScreen({ onStartChat }: SetupScreenProps) {
               type="text"
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
-              placeholder="e.g., VMS (Vendor Management System), Customer Support, Product Information..."
+              placeholder="e.g., Customer Support, Product Information, Document Analysis, Research Assistant..."
               className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300"
             />
           </motion.div>
@@ -226,7 +226,7 @@ export default function SetupScreen({ onStartChat }: SetupScreenProps) {
                 <textarea
                   value={data}
                   onChange={(e) => setData(e.target.value)}
-                  placeholder="Observation 6 (03-Aug-25, Mayur Vihar): At 'Priya General Store,' the new Haldiram's Namkeen packets are arranged in a large, colorful pyramid display near the checkout counter..."
+                  placeholder="Paste your data here. It can be any text content - documents, reports, notes, observations, etc..."
                   rows={6}
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300 resize-none"
                 />

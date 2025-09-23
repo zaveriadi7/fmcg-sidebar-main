@@ -13,29 +13,41 @@ if (!sbApiKey || !sbUrl || !openAIApiKey) {
 
 const client = createClient(sbUrl, sbApiKey);
 
-// Create standalone question for better retrieval
-async function createStandaloneQuestion(question, llm) {
-  const standalonePrompt = `Given this question, create a clear, standalone question that can be understood without context. Make it specific and searchable for FMCG data:
+// Create context-aware question for better retrieval
+async function createContextAwareQuestion(question, purpose, llm) {
+  const contextPrompt = `Given the chatbot's purpose and the user's question, create a focused question that incorporates the chatbot's domain knowledge.
 
-Original question: ${question}
+Chatbot Purpose: ${purpose} Analyst
+User Question: ${question}
 
-Standalone question:`;
+Create a question that:
+1. Incorporates the chatbot's purpose/domain
+2. Is specific and actionable
+3. Can be answered with relevant data
+4. Maintains the user's intent
+
+Context-aware question:`;
   
-  const response = await llm.invoke(standalonePrompt);
+  const response = await llm.invoke(contextPrompt);
   return response.content.trim();
 }
 
-// Expand FMCG queries with synonyms for better retrieval
+// Expand queries with synonyms for better retrieval
 function expandQuery(question) {
   const lowerQ = question.toLowerCase();
   const synonyms = [];
 
+  // General synonyms for better search
   if (lowerQ.includes("out of stock")) synonyms.push("unavailable", "sold out", "not available");
   if (lowerQ.includes("offer")) synonyms.push("promotion", "discount", "deal");
-  if (lowerQ.includes("price")) synonyms.push("cost", "rate", "MRP");
+  if (lowerQ.includes("price")) synonyms.push("cost", "rate", "amount");
   if (lowerQ.includes("inventory")) synonyms.push("stock", "availability");
   if (lowerQ.includes("product")) synonyms.push("item", "goods", "merchandise");
   if (lowerQ.includes("store")) synonyms.push("shop", "outlet", "retailer");
+  if (lowerQ.includes("location")) synonyms.push("place", "area", "site");
+  if (lowerQ.includes("date")) synonyms.push("time", "when", "timestamp");
+  if (lowerQ.includes("status")) synonyms.push("state", "condition", "situation");
+  if (lowerQ.includes("analysis")) synonyms.push("review", "evaluation", "assessment");
 
   return synonyms.length ? `${question} ${synonyms.join(" ")}` : question;
 }
@@ -74,7 +86,7 @@ function stripMarkdown(text) {
     .trim();
 }
 
-// Build context-aware prompt for FMCG data with language support
+// Build context-aware prompt for general data with language support
 function buildPrompt(context, question, language = "English") {
   const languageInstructions = {
     "Hindi": "Respond ONLY in pure Hindi (हिन्दी) - do not mix English words. Use Hindi script (Devanagari) for all text.",
@@ -85,18 +97,18 @@ function buildPrompt(context, question, language = "English") {
 
   const languageInstruction = languageInstructions[language] || "Respond in English.";
 
-  return `You are an expert FMCG (Fast-Moving Consumer Goods) analyst. You have access to detailed market observations and store data.
+  return `You are an expert AI assistant with access to detailed data and information.
 
 CONTEXT DATA:
 ${context}
 
 INSTRUCTIONS:
-1. Analyze the provided FMCG data to answer the user's question
-2. Focus on specific details: product availability, stock levels, pricing, offers, store locations, and timestamps
-3. If the data contains multiple observations, provide a comprehensive analysis
-4. Mention specific store names, locations, and dates when available
+1. Analyze the provided data to answer the user's question
+2. Focus on specific details, patterns, and insights from the data
+3. If the data contains multiple entries, provide a comprehensive analysis
+4. Mention specific names, locations, and dates when available
 5. If gaps exist in the data, clearly state what information is missing
-6. Provide actionable insights based on the observations
+6. Provide actionable insights based on the data
 7. Keep responses concise but informative
 8. Use the exact data provided - do not make assumptions beyond what's stated
 9. ${languageInstruction}
@@ -110,7 +122,7 @@ RESPONSE:`;
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { question, language = "English" } = body;
+    const { question, language = "English", purpose = "General Assistant" } = body;
 
     if (!question) {
       return NextResponse.json({ error: "❌ Missing question" }, { status: 400 });
@@ -129,9 +141,9 @@ export async function POST(req) {
       temperature: 0.1,
     });
 
-    // Create standalone question
-    const standaloneQuestion = await createStandaloneQuestion(question, llm);
-    console.log(`Standalone question: ${standaloneQuestion}`);
+    // Create context-aware question
+    const contextAwareQuestion = await createContextAwareQuestion(question, purpose, llm);
+    console.log(`Context-aware question: ${contextAwareQuestion}`);
 
     // Initialize vector store
     const vectorStore = await SupabaseVectorStore.fromExistingIndex(
@@ -144,7 +156,7 @@ export async function POST(req) {
     );
 
     // Expand query for better retrieval
-    const expandedQuery = expandQuery(standaloneQuestion);
+    const expandedQuery = expandQuery(contextAwareQuestion);
     console.log(`Expanded query: ${expandedQuery}`);
 
     // Retrieve relevant documents

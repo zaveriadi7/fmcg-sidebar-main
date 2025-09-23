@@ -38,36 +38,59 @@ async function processTextData(text) {
   return await textSplitter.splitText(cleanedText);
 }
 
-// Extract metadata from FMCG observation format
+// Extract metadata from general text format
 function extractMetadata(text) {
   const metadata = {
     source: "user_upload",
     timestamp: new Date().toISOString(),
-    type: "observation"
+    type: "document"
   };
 
-  // Try to extract date from observation format
-  const dateMatch = text.match(/\((\d{2}-\w{3}-\d{2,4})/);
-  if (dateMatch) {
-    metadata.observationDate = dateMatch[1];
+  // Try to extract dates in various formats
+  const datePatterns = [
+    /(\d{2}-\w{3}-\d{2,4})/g,  // 03-Aug-25
+    /(\d{4}-\d{2}-\d{2})/g,    // 2025-08-03
+    /(\d{1,2}\/\d{1,2}\/\d{4})/g, // 8/3/2025
+    /(\w+\s+\d{1,2},?\s+\d{4})/g // August 3, 2025
+  ];
+  
+  const dates = [];
+  datePatterns.forEach(pattern => {
+    const matches = text.match(pattern);
+    if (matches) dates.push(...matches);
+  });
+  if (dates.length > 0) metadata.dates = dates;
+
+  // Try to extract locations (common patterns)
+  const locationPatterns = [
+    /([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)/g, // Capitalized words
+    /(?:at|in|from)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)/gi, // "at Location"
+    /(?:location|place|area):\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)/gi
+  ];
+  
+  const locations = [];
+  locationPatterns.forEach(pattern => {
+    const matches = text.match(pattern);
+    if (matches) locations.push(...matches.map(m => m.replace(/^(?:at|in|from|location|place|area):\s*/gi, '').trim()));
+  });
+  if (locations.length > 0) metadata.locations = [...new Set(locations)];
+
+  // Try to extract quoted text (often names, titles, etc.)
+  const quotedMatches = text.match(/'([^']+)'/g);
+  if (quotedMatches) {
+    metadata.quotedText = quotedMatches.map(q => q.replace(/'/g, ''));
   }
 
-  // Try to extract location
-  const locationMatch = text.match(/\([^)]*,\s*([^)]+)\)/);
-  if (locationMatch) {
-    metadata.location = locationMatch[1].trim();
+  // Try to extract numbers (prices, quantities, etc.)
+  const numberMatches = text.match(/\d+(?:\.\d+)?(?:%|\$|€|£|₹)?/g);
+  if (numberMatches) {
+    metadata.numbers = numberMatches;
   }
 
-  // Try to extract store name
-  const storeMatch = text.match(/'([^']+)'/);
-  if (storeMatch) {
-    metadata.storeName = storeMatch[1];
-  }
-
-  // Try to extract product information
-  const productMatches = text.match(/([A-Z][a-z]+'s?\s+[A-Za-z\s]+)/g);
-  if (productMatches) {
-    metadata.products = productMatches.map(p => p.trim());
+  // Try to extract email addresses
+  const emailMatches = text.match(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g);
+  if (emailMatches) {
+    metadata.emails = emailMatches;
   }
 
   return metadata;
