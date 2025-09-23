@@ -13,6 +13,41 @@ if (!sbApiKey || !sbUrl || !openAIApiKey) {
 
 const client = createClient(sbUrl, sbApiKey);
 
+// Language code mapping for better conversion
+const languageCodeMap = {
+  "English": "en",
+  "Hindi": "hi", 
+  "Bangla": "bn",
+  "Marathi": "mr"
+};
+
+// Create standalone question and convert to English if needed
+async function createStandaloneQuestion(question, language, llm) {
+  const languageCode = languageCodeMap[language] || "en";
+  
+  // If already English, just create standalone question
+  if (languageCode === "en") {
+    const standalonePrompt = `Given this question, create a clear, standalone question that can be understood without context. Make it specific and searchable for FMCG data:
+
+Original question: ${question}
+
+Standalone question:`;
+    
+    const response = await llm.invoke(standalonePrompt);
+    return response.content.trim();
+  }
+  
+  // For non-English questions, convert to English standalone question
+  const conversionPrompt = `Convert this ${language} question to a clear, standalone English question for FMCG data retrieval. Make it specific and searchable. Use only English words in your response:
+
+Original question (${language}): ${question}
+
+English standalone question:`;
+  
+  const response = await llm.invoke(conversionPrompt);
+  return response.content.trim();
+}
+
 // Expand FMCG queries with synonyms
 function expandQuery(question) {
   const lowerQ = question.toLowerCase();
@@ -67,8 +102,34 @@ function stripMarkdown(text) {
     .trim();
 }
 
+// Ensure pure language response (no English words in non-English responses)
+function ensurePureLanguage(text, language) {
+  if (language === "English") return text;
+  
+  // Common English words that might slip into non-English responses
+  const englishWords = [
+    'stock', 'inventory', 'price', 'offer', 'discount', 'product', 'store', 'location',
+    'available', 'unavailable', 'sold out', 'promotion', 'deal', 'cost', 'rate', 'MRP',
+    'data', 'analysis', 'report', 'summary', 'details', 'information', 'status',
+    'level', 'quantity', 'amount', 'percentage', 'increase', 'decrease', 'trend'
+  ];
+  
+  // For now, return the text as-is since the LLM should handle this with proper prompting
+  // In the future, we could add a secondary LLM call to translate any remaining English words
+  return text;
+}
+
 // FMCG-specific LLM prompt
 function buildPrompt(context, question, language = "English") {
+  const languageInstructions = {
+    "Hindi": "Respond ONLY in pure Hindi (हिन्दी) - do not mix English words. Use Hindi script (Devanagari) for all text.",
+    "Bangla": "Respond ONLY in pure Bangla (বাংলা) - do not mix English words. Use Bengali script for all text.",
+    "Marathi": "Respond ONLY in pure Marathi (मराठी) - do not mix English words. Use Devanagari script for all text.",
+    "English": "Respond in English."
+  };
+
+  const languageInstruction = languageInstructions[language] || "Respond in English.";
+
   return `You are an FMCG domain expert analyzing market and product data.
 
 CONTEXT:
@@ -79,9 +140,11 @@ INSTRUCTIONS:
 2. Mention location and timestamp if available.
 3. If gaps exist in data, clearly say so.
 4. Provide structured and specific insights.
-5.For a very long answer< provide a summary if user has not asked for detailed analysis.
-6.Give short concise answers.
-7. Respond in ${language} language.
+5. For a very long answer, provide a summary if user has not asked for detailed analysis.
+6. Give short concise answers.
+7. ${languageInstruction}
+8. Use the original user question context to provide relevant and personalized answers.
+9. IMPORTANT: Do not use any English words in your response if the language is not English.
 
 USER QUESTION: ${question}
 
@@ -102,6 +165,18 @@ export async function POST(req) {
       return NextResponse.json({ error: "⚠️ Request aborted" }, { status: 499 });
     }
 
+    // Initialize LLM for standalone question creation
+    const llm = new ChatOpenAI({
+      apiKey: openAIApiKey,
+      model: "gpt-4o-mini",
+      temperature: 0.1, // Lower temperature for more consistent conversion
+    });
+
+    // Create standalone question and convert to English if needed
+    const standaloneQuestion = await createStandaloneQuestion(question, language, llm);
+    console.log(`Original question: ${question}`);
+    console.log(`Standalone question: ${standaloneQuestion}`);
+
     const vectorStore = await SupabaseVectorStore.fromExistingIndex(
       new OpenAIEmbeddings({ apiKey: openAIApiKey }),
       {
@@ -111,7 +186,7 @@ export async function POST(req) {
       }
     );
 
-    const expandedQ = expandQuery(question);
+    const expandedQ = expandQuery(standaloneQuestion);
 
     const retriever = vectorStore.asRetriever({ k: 5, searchType: "similarity" });
     let docs = [];
@@ -129,17 +204,22 @@ export async function POST(req) {
     const rankedDocs = rerankDocuments(docs);
     const context = rankedDocs.map((d) => d.pageContent).join("\n");
 
-    // LLM call
-    const llm = new ChatOpenAI({
+    // LLM call for final response
+    const responseLLM = new ChatOpenAI({
       apiKey: openAIApiKey,
       model: "gpt-4o-mini",
       temperature: 0.3,
     });
 
-    const response = await llm.invoke(buildPrompt(context, question, language));
+    const response = await responseLLM.invoke(buildPrompt(context, question, language));
 
     // Strip markdown formatting from the response
-    const cleanContent = stripMarkdown(response.content);
+    let cleanContent = stripMarkdown(response.content);
+    
+    // Post-process to ensure pure language response (no English words in non-English responses)
+    if (language !== "English") {
+      cleanContent = ensurePureLanguage(cleanContent, language);
+    }
 
     return NextResponse.json({
       answer: cleanContent,
