@@ -8,7 +8,7 @@ const sbUrl = process.env.SUPABASE_URL_LC_CHATBOT;
 const openAIApiKey = process.env.OPENAI_API_KEY;
 
 if (!sbApiKey || !sbUrl || !openAIApiKey) {
-  throw new Error("❌ Missing required environment variables!");
+  throw new Error("Missing required environment variables!");
 }
 
 const client = createClient(sbUrl, sbApiKey);
